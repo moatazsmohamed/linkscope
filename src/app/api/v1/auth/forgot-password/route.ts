@@ -4,7 +4,7 @@ import { randomToken } from "@/lib/auth/password";
 import { clientIp, hashToken } from "@/lib/auth/session";
 import { rateLimit } from "@/lib/rate-limit";
 import { sendMail, resetEmail } from "@/lib/mail";
-import { env } from "@/lib/env";
+import { appUrl } from "@/lib/app-url";
 import { forgotPasswordSchema } from "@/lib/validation/schemas";
 
 const MESSAGE = "If that address has an account, a reset link is on its way.";
@@ -26,7 +26,7 @@ export const POST = handler(async (request: Request) => {
         expiresAt: new Date(Date.now() + 30 * 60 * 1000),
       },
     });
-    const link = `${env.NEXT_PUBLIC_APP_URL.replace(/\/$/, "")}/reset-password/${token}`;
+    const link = `${appUrl()}/reset-password/${token}`;
     await sendMail({ to: user.email, ...resetEmail(link) }).catch((error) => {
       console.error("[mail] reset email failed", error);
     });

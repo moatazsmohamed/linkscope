@@ -1,3 +1,5 @@
+import { appUrl } from "./app-url";
+
 import { randomBytes } from "node:crypto";
 
 const ALPHABET = "0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ";
@@ -30,9 +32,6 @@ export function validateCustomSlug(slug: string): string | null {
   return null;
 }
 
-export function shortUrl(
-  slug: string,
-  base = process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000",
-): string {
+export function shortUrl(slug: string, base = appUrl()): string {
   return `${base.replace(/\/$/, "")}/s/${slug}`;
 }
