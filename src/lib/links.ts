@@ -1,6 +1,6 @@
 import { db } from "@/lib/db";
 import { ApiError } from "@/lib/http";
-import { UnsafeUrlError, parseUserUrl } from "@/lib/safe-fetch";
+import { UnsafeUrlError, parseUserUrl, resolvePublicTarget } from "@/lib/safe-fetch";
 import { extractMetadata } from "@/lib/metadata";
 import { checkLink } from "@/lib/health";
 import { generateSlug, shortUrl, validateCustomSlug } from "@/lib/slugs";
@@ -117,7 +117,7 @@ export async function uniqueSlug(requested?: string): Promise<string> {
 }
 
 async function connectTags(userId: string, names: string[]): Promise<string[]> {
-  const ids: string[] = [];
+  const ids = new Set<string>();
   for (const raw of names) {
     const name = raw.trim().toLowerCase();
     if (!name) continue;
@@ -126,9 +126,9 @@ async function connectTags(userId: string, names: string[]): Promise<string[]> {
       create: { userId, name },
       update: {},
     });
-    ids.push(tag.id);
+    ids.add(tag.id);
   }
-  return ids;
+  return [...ids];
 }
 
 const includeTags = { tags: { include: { tag: true } } } as const;
@@ -159,6 +159,10 @@ export async function createLink(
   } catch (error) {
     toUrlError(error);
   }
+
+  // Syntax checks are not enough: a literal private address, or a hostname that
+  // resolves into private space, must be refused before anything is stored.
+  await resolvePublicTarget(parsed).catch((error: unknown) => toUrlError(error));
 
   if (input.collectionId) {
     const collection = await db.collection.findFirst({
