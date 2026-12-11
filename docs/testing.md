@@ -14,7 +14,7 @@ end-to-end smoke script against `next start`. A red run blocks the deploy.
 
 ## What is covered
 
-### Unit tests (44 assertions)
+### Unit tests (52 assertions)
 
 `tests/unit/safe-fetch.test.ts` covers the security boundary:
 
@@ -28,6 +28,13 @@ end-to-end smoke script against `next start`. A red run blocks the deploy.
 - allows `8.8.8.8`, `1.1.1.1`, `93.184.216.34`, `2606:4700:4700::1111`
 - refuses a literal private address before any network call, and refuses
   `http://10.0.0.5/` end to end with reason `private_address`
+- the pinned-address lookup answers both shapes Node can ask for: one address, and the
+  array `autoSelectFamily` asks for with `all: true` (a regression test connects through a
+  local server, because answering the array form with a bare string fails every outbound
+  request with `ERR_INVALID_IP_ADDRESS` before a packet is sent)
+- timeouts: a resolver that never answers gives up as `dns_failure`, a server that never
+  answers gives up as `timeout` inside the whole-request budget, and a spent budget is
+  refused before connecting
 
 `tests/unit/slugs.test.ts`: 7-character url-safe codes, 500 samples without a
 collision, custom-slug validation, reserved words, short-URL joining.
