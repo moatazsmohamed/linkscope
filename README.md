@@ -8,6 +8,8 @@ it and when, with analytics that never store an IP address.
 
 Built for the Software Team Challenge (12-17 December 2026).
 
+**Live:** https://linkscope-beryl.vercel.app
+
 ## Status
 
 | Day | Scope | State |
@@ -16,7 +18,51 @@ Built for the Software Team Challenge (12-17 December 2026).
 | 2 | Foundation: auth, sessions, app shell | done |
 | 3 | Core: links, collections, tags, metadata, QR | done |
 | 4 | Advanced: analytics, health checks, admin, tests | done |
-| 5 | Deployment, docs, demo | code and docs done; deploy waits for approval |
+| 5 | Deployment, docs, demo | done, live on Vercel + Neon |
+
+## Live demo
+
+The app runs on Vercel with a Neon Postgres database, seeded with 5 links and 90 days of
+click history.
+
+| | |
+| --- | --- |
+| URL | https://linkscope-beryl.vercel.app |
+| Demo user | `demo@linkscope.dev` / `DemoUser123!` |
+| Admin user | `admin@linkscope.dev` / `AdminDemo123!` |
+
+These are throwaway accounts for the challenge. Do not reuse the passwords anywhere else.
+
+## Screenshots
+
+All captured from the live deployment at 1440x900.
+
+**Landing page (light)**
+![Landing page in light theme](docs/screenshots/01-landing-light.png)
+
+**Landing page (dark)**
+![Landing page in dark theme](docs/screenshots/02-landing-dark.png)
+
+**Dashboard overview**: totals, 30-day click chart, most clicked links, health alerts.
+![Dashboard overview](docs/screenshots/03-dashboard-overview.png)
+
+**Links**: search, filters, short URLs, health, favourite, edit.
+![Links page](docs/screenshots/04-links.png)
+
+**Collections**: links grouped, with counts and per-collection click totals.
+![Collections page](docs/screenshots/05-collections.png)
+
+**Analytics**: daily, weekly and monthly clicks, uniques, and breakdowns by country, device,
+browser and referrer.
+![Analytics page](docs/screenshots/06-analytics.png)
+
+**Settings**: profile, password change, active sessions, sign out everywhere.
+![Settings page](docs/screenshots/07-settings.png)
+
+**Admin**: platform stats, user management, link monitoring.
+![Admin page](docs/screenshots/08-admin.png)
+
+The 90-second walkthrough script is in [docs/demo.md](docs/demo.md).
 
 ## Features
 
@@ -52,6 +98,7 @@ The reasoning behind each choice, including the alternatives that were rejected,
 | [docs/team-plan.md](docs/team-plan.md) | Roles, daily gates, issue map, definition of done |
 | [docs/testing.md](docs/testing.md) | What is tested, how CI runs it, what is not covered |
 | [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) | Neon, Vercel, cron, seed and post-deploy verification |
+| [docs/demo.md](docs/demo.md) | Demo script: what to open, in what order, and what it proves |
 
 ## Project structure
 
