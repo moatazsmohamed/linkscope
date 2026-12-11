@@ -1,0 +1,119 @@
+# LinkScope
+
+**Smart link intelligence: one place to save, shorten, check and measure the links you care about.**
+
+LinkScope is not another URL shortener. It stores a link, extracts its metadata, gives it a
+short URL and a QR code, watches whether the destination is still alive, and shows who clicked
+it and when, with analytics that never store an IP address.
+
+Built for the Software Team Challenge (12-17 December 2026).
+
+## Status
+
+| Day | Scope | State |
+| --- | --- | --- |
+| 1 | Research, architecture, database design, API contract, repo setup | done |
+| 2 | Foundation: auth, sessions, app shell | in progress |
+| 3 | Core: links, collections, tags, metadata, QR | planned |
+| 4 | Advanced: analytics, health checks, admin, tests | planned |
+| 5 | Deployment, docs, demo | planned |
+
+## Features
+
+- **Accounts** — register, sign in, forgot/reset password, profile, session management,
+  sign out everywhere, role-based access.
+- **Link management** — add a link, get a short URL, edit the destination, archive, delete and
+  restore, collections, tags, notes, favourites, search, filter and sort.
+- **Link intelligence** — title, description, preview image, site name and favicon extracted
+  from the page; HTTP status and health history; broken-link detection with an alert.
+- **Analytics** — total links and clicks, unique visitors per day, top links, daily, weekly
+  and monthly charts, and a breakdown by country, device, browser and referrer.
+- **Admin** — user management, platform statistics, link monitoring, abuse reports, audit log.
+- **QR codes** — every link, downloadable as SVG or PNG.
+- **Dark and light themes**, responsive layout, keyboard-friendly forms, real loading, empty
+  and error states.
+
+## Stack
+
+Next.js 15 (App Router) · React 19 · TypeScript · Tailwind CSS 4 · Prisma 6 · PostgreSQL
+(Neon) · Zod · Recharts · qrcode · Vitest · Vercel.
+
+The reasoning behind each choice, including the alternatives that were rejected, is in
+[docs/architecture.md](docs/architecture.md).
+
+## Documentation
+
+| Document | What it covers |
+| --- | --- |
+| [docs/research.md](docs/research.md) | Competitors, metadata extraction, click measurement, broken-link detection, SSRF threat model, sources |
+| [docs/architecture.md](docs/architecture.md) | Stack decision, diagrams, request flows, auth design, security layers, deployment |
+| [docs/schema.md](docs/schema.md) | ERD, table-by-model, invariants, index rationale, migrations |
+| [docs/api.md](docs/api.md) | REST API v1 contract: envelopes, errors, every endpoint |
+| [docs/team-plan.md](docs/team-plan.md) | Roles, daily gates, issue map, definition of done |
+
+## Project structure
+
+```
+src/
+  app/
+    (public)/        landing page and auth screens
+    (dashboard)/     authenticated app: overview, links, collections, analytics, settings
+    admin/           admin dashboard
+    s/[slug]/        the redirect handler (records the click, then 302s)
+    api/v1/          REST API
+    api/cron/        background jobs (health sweep, rollups)
+  components/        UI primitives, charts, link components
+  lib/               auth, db, safe-fetch, metadata, health, analytics, slugs, mail
+prisma/              schema and migrations
+tests/               unit and integration tests
+docs/                the documents above
+```
+
+## Getting started
+
+```bash
+npm install
+cp .env.example .env      # fill DATABASE_URL, DIRECT_URL, AUTH_SECRET, CRON_SECRET
+npx prisma migrate dev
+npx prisma db seed
+npm run dev               # http://localhost:3000
+```
+
+Demo accounts created by the seed:
+
+| Role | Email | Password |
+| --- | --- | --- |
+| Admin | admin@linkscope.dev | AdminDemo123! |
+| User | demo@linkscope.dev | DemoUser123! |
+
+These exist only in the seeded demo database; change or remove them before any real use.
+
+## Scripts
+
+| Command | What it does |
+| --- | --- |
+| npm run dev | development server |
+| npm run build | production build |
+| npm start | run the production build |
+| npm run lint | ESLint |
+| npm run typecheck | TypeScript, no emit |
+| npm test | unit tests (Vitest) |
+| npm run test:integration | API tests against a real Postgres |
+| npm run db:migrate | apply migrations |
+| npm run db:seed | seed demo data |
+
+## Security notes
+
+- Every outbound request to a user-supplied URL goes through `src/lib/safe-fetch.ts`: scheme
+  and port allowlist, DNS resolution of A and AAAA records, blocked private, loopback,
+  link-local, CGNAT, multicast and cloud-metadata ranges (including IPv4-mapped and NAT64
+  forms), the validated IP pinned at connect time to defeat DNS rebinding, manual redirect
+  following with per-hop revalidation, a 5-second timeout and a 512 KB body cap.
+- No raw IP addresses are stored. Visitor identity is a daily-salted hash.
+- Sessions are opaque tokens, stored hashed, revocable server-side.
+
+Details and sources: [docs/research.md](docs/research.md).
+
+## License
+
+Private project. All rights reserved.
