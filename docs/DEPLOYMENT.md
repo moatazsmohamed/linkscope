@@ -24,8 +24,15 @@ vercel env add NEXT_PUBLIC_APP_URL production   # https://<project>.vercel.app
 vercel --prod
 ```
 
-`vercel.json` runs `prisma migrate deploy` during the build, so the schema is created
-on the first deploy.
+Migrations are applied before the first deploy and after every schema change:
+
+```bash
+DATABASE_URL="<direct url>" DIRECT_URL="<direct url>" npx prisma migrate deploy
+```
+
+The build itself only runs `prisma generate && next build`. Keeping migrations out of the
+build means a database hiccup cannot block a deploy, and two concurrent builds cannot
+fight over the migration advisory lock.
 
 ## 3. Cron
 
