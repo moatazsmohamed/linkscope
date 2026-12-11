@@ -13,10 +13,10 @@ Built for the Software Team Challenge (12-17 December 2026).
 | Day | Scope | State |
 | --- | --- | --- |
 | 1 | Research, architecture, database design, API contract, repo setup | done |
-| 2 | Foundation: auth, sessions, app shell | in progress |
-| 3 | Core: links, collections, tags, metadata, QR | planned |
-| 4 | Advanced: analytics, health checks, admin, tests | planned |
-| 5 | Deployment, docs, demo | planned |
+| 2 | Foundation: auth, sessions, app shell | done |
+| 3 | Core: links, collections, tags, metadata, QR | done |
+| 4 | Advanced: analytics, health checks, admin, tests | done |
+| 5 | Deployment, docs, demo | code and docs done; deploy waits for approval |
 
 ## Features
 
@@ -50,6 +50,8 @@ The reasoning behind each choice, including the alternatives that were rejected,
 | [docs/schema.md](docs/schema.md) | ERD, table-by-model, invariants, index rationale, migrations |
 | [docs/api.md](docs/api.md) | REST API v1 contract: envelopes, errors, every endpoint |
 | [docs/team-plan.md](docs/team-plan.md) | Roles, daily gates, issue map, definition of done |
+| [docs/testing.md](docs/testing.md) | What is tested, how CI runs it, what is not covered |
+| [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) | Neon, Vercel, cron, seed and post-deploy verification |
 
 ## Project structure
 
@@ -117,3 +119,23 @@ Details and sources: [docs/research.md](docs/research.md).
 ## License
 
 Private project. All rights reserved.
+
+## Known limitations
+
+- The app has not been deployed yet: publishing waits for the team lead's go-ahead.
+  Screenshots and the demo video are captured after that first deploy, using the seed
+  accounts above.
+- The scheduled health sweep runs once a day because that is the Hobby plan's limit;
+  the "Check" button on each link covers the rest.
+- Browser-level UI tests are not in the suite yet; the API is covered end to end.
+
+## Architecture at a glance
+
+```
+Browser -> Next.js App Router -> route handlers -> domain modules -> Prisma -> Postgres
+                |                                      |
+                +-> /s/[slug] redirect -> click record  +-> safe-fetch -> external sites
+```
+
+`safe-fetch` is the only module allowed to make an outbound request, and every URL the
+user supplies passes through it before any network call.
