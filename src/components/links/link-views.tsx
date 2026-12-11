@@ -240,7 +240,18 @@ export function LinkList(props: {
                     aria-label={link.isFavorite ? "Remove from favourites" : "Add to favourites"}
                     style={{ color: link.isFavorite ? "var(--warning)" : "var(--muted)" }}
                   >
-                    {link.isFavorite ? "*" : "+"}
+                    <svg
+                      aria-hidden
+                      width="16"
+                      height="16"
+                      viewBox="0 0 24 24"
+                      fill={link.isFavorite ? "currentColor" : "none"}
+                      stroke="currentColor"
+                      strokeWidth="1.8"
+                      strokeLinejoin="round"
+                    >
+                      <path d="M12 3.6l2.6 5.3 5.9.9-4.3 4.1 1 5.8-5.2-2.8-5.2 2.8 1-5.8L3.5 9.8l5.9-.9z" />
+                    </svg>
                   </button>
                   <p className="truncate font-medium">{link.title ?? hostOf(link.destination)}</p>
                   <span
