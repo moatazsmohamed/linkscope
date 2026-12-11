@@ -11,6 +11,8 @@ const schema = z.object({
   SMTP_PASSWORD: z.string().optional(),
   MAIL_FROM: z.string().default("LinkScope <no-reply@linkscope.dev>"),
   FETCH_TIMEOUT_MS: z.coerce.number().int().positive().default(5000),
+  FETCH_TOTAL_TIMEOUT_MS: z.coerce.number().int().positive().default(8000),
+  FETCH_DNS_TIMEOUT_MS: z.coerce.number().int().positive().default(3000),
   FETCH_MAX_BYTES: z.coerce.number().int().positive().default(524288),
   FETCH_MAX_REDIRECTS: z.coerce.number().int().min(0).max(10).default(3),
   FETCH_BLOCKED_HOSTS: z.string().default(""),

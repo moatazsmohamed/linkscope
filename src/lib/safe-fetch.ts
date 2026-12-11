@@ -1,4 +1,4 @@
-import { isIP } from "node:net";
+import { isIP, type LookupFunction } from "node:net";
 import { lookup as dnsLookup } from "node:dns";
 import { Agent, request } from "undici";
 
@@ -18,6 +18,7 @@ export type BlockedReason =
   | "blocked_host"
   | "private_address"
   | "dns_failure"
+  | "timeout"
   | "too_long";
 
 export class UnsafeUrlError extends Error {
@@ -42,7 +43,10 @@ export type SafeFetchResult = {
 
 export type SafeFetchOptions = {
   method?: "GET" | "HEAD";
+  /** Per-socket budget: how long headers or a body chunk may stall. */
   timeoutMs?: number;
+  /** Whole-request budget, redirects and DNS included. */
+  totalTimeoutMs?: number;
   maxBytes?: number;
   maxRedirects?: number;
   accept?: string;
@@ -53,6 +57,8 @@ export type SafeFetchOptions = {
 const DEFAULT_TIMEOUT = Number(process.env.FETCH_TIMEOUT_MS ?? 5000);
 const DEFAULT_MAX_BYTES = Number(process.env.FETCH_MAX_BYTES ?? 524288);
 const DEFAULT_MAX_REDIRECTS = Number(process.env.FETCH_MAX_REDIRECTS ?? 3);
+const DEFAULT_TOTAL_TIMEOUT = Number(process.env.FETCH_TOTAL_TIMEOUT_MS ?? 8000);
+const DEFAULT_DNS_TIMEOUT = Number(process.env.FETCH_DNS_TIMEOUT_MS ?? 3000);
 const ALLOWED_PORTS = new Set([80, 443, 8080, 8443]);
 
 const BLOCKED_HOSTS = new Set([
@@ -221,7 +227,53 @@ export function parseUserUrl(raw: string): URL {
  * The caller must connect to the returned address (never re-resolve) so a
  * DNS-rebinding answer cannot swap in a private address after validation.
  */
-export async function resolvePublicTarget(url: URL): Promise<ValidatedTarget> {
+export type ResolvedAddress = { address: string; family: number };
+
+export type LookupAll = (
+  hostname: string,
+  options: { all: true; verbatim: true },
+  callback: (error: NodeJS.ErrnoException | null, addresses: ResolvedAddress[]) => void,
+) => void;
+
+export type ResolveOptions = {
+  /** How long the resolver may take before the answer is treated as a failure. */
+  timeoutMs?: number;
+  /** Injected in tests; production always uses the real resolver. */
+  lookup?: LookupAll;
+};
+
+function timeoutError(): UnsafeUrlError {
+  return new UnsafeUrlError("timeout", "The request took too long.");
+}
+
+function lookupAll(
+  hostname: string,
+  lookup: LookupAll,
+  timeoutMs: number,
+): Promise<ResolvedAddress[]> {
+  return new Promise((resolve, reject) => {
+    let settled = false;
+    const timer = setTimeout(() => {
+      if (settled) return;
+      settled = true;
+      reject(new UnsafeUrlError("dns_failure", "That host took too long to resolve."));
+    }, Math.max(1, timeoutMs));
+    timer.unref?.();
+
+    lookup(hostname, { all: true, verbatim: true }, (error, addresses) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      if (error) reject(error);
+      else resolve(addresses);
+    });
+  });
+}
+
+export async function resolvePublicTarget(
+  url: URL,
+  options: ResolveOptions = {},
+): Promise<ValidatedTarget> {
   const hostname = url.hostname.toLowerCase().replace(/^\[|\]$/g, "");
 
   if (isIP(hostname)) {
@@ -231,15 +283,15 @@ export async function resolvePublicTarget(url: URL): Promise<ValidatedTarget> {
     return { url, hostname, address: hostname, family: isIP(hostname) === 6 ? 6 : 4 };
   }
 
-  let addresses: Array<{ address: string; family: number }>;
+  let addresses: ResolvedAddress[];
   try {
-    addresses = await new Promise((resolve, reject) => {
-      dnsLookup(hostname, { all: true, verbatim: true }, (err, result) => {
-        if (err) reject(err);
-        else resolve(result as Array<{ address: string; family: number }>);
-      });
-    });
-  } catch {
+    addresses = await lookupAll(
+      hostname,
+      options.lookup ?? (dnsLookup as unknown as LookupAll),
+      options.timeoutMs ?? DEFAULT_DNS_TIMEOUT,
+    );
+  } catch (error) {
+    if (error instanceof UnsafeUrlError) throw error;
     throw new UnsafeUrlError("dns_failure", "That host could not be resolved.");
   }
 
@@ -278,37 +330,98 @@ async function readCapped(body: AsyncIterable<Buffer>, maxBytes: number) {
   return { buffer: Buffer.concat(chunks), truncated };
 }
 
+/**
+ * The DNS answer handed to the socket, pinned to the address we already
+ * validated so nothing can re-resolve behind the policy check.
+ *
+ * Node asks for one address by default but asks for an array when `all` is set,
+ * which `autoSelectFamily` does by default since Node 20. Answering the wrong
+ * shape aborts the connection with ERR_INVALID_IP_ADDRESS before a packet is
+ * sent, which made every health check and metadata fetch fail in production.
+ */
+export function createLookup(target: { address: string; family: 4 | 6 }): LookupFunction {
+  return ((
+    hostname: string,
+    options: unknown,
+    callback: (...args: unknown[]) => void,
+  ) => {
+    void hostname;
+    const wantsAll =
+      typeof options === "object" &&
+      options !== null &&
+      (options as { all?: boolean }).all === true;
+
+    if (wantsAll) {
+      callback(null, [{ address: target.address, family: target.family }]);
+      return;
+    }
+    callback(null, target.address, target.family);
+  }) as unknown as LookupFunction;
+}
+
 function dispatcherFor(target: ValidatedTarget) {
   return new Agent({
-    connect: {
-      lookup(_host, _options, callback) {
-        callback(null, target.address, target.family);
-      },
-    },
+    connect: { lookup: createLookup({ address: target.address, family: target.family }) },
   });
+}
+
+export type SafeFetchDeps = {
+  /** Injected in tests so a hermetic server can stand in for the internet. */
+  resolve?: (url: URL, options?: ResolveOptions) => Promise<ValidatedTarget>;
+};
+
+function isTimeoutLike(error: unknown): boolean {
+  if (!(error instanceof Error)) return false;
+  const code = (error as { code?: string }).code ?? "";
+  return (
+    error.name === "HeadersTimeoutError" ||
+    error.name === "BodyTimeoutError" ||
+    error.name === "ConnectTimeoutError" ||
+    code === "UND_ERR_HEADERS_TIMEOUT" ||
+    code === "UND_ERR_BODY_TIMEOUT" ||
+    code === "UND_ERR_CONNECT_TIMEOUT" ||
+    /timeout/i.test(error.message)
+  );
 }
 
 export async function safeFetch(
   rawUrl: string,
   options: SafeFetchOptions = {},
+  deps: SafeFetchDeps = {},
 ): Promise<SafeFetchResult> {
   const timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT;
+  const totalTimeoutMs = options.totalTimeoutMs ?? DEFAULT_TOTAL_TIMEOUT;
   const maxBytes = options.maxBytes ?? DEFAULT_MAX_BYTES;
   const maxRedirects = options.maxRedirects ?? DEFAULT_MAX_REDIRECTS;
+  const resolveTarget = deps.resolve ?? resolvePublicTarget;
+
+  const deadline = Date.now() + totalTimeoutMs;
+  const remaining = () => deadline - Date.now();
 
   let current = parseUserUrl(rawUrl);
   const redirects: string[] = [];
 
   for (let hop = 0; hop <= maxRedirects; hop += 1) {
-    const target = await resolvePublicTarget(current);
+    if (remaining() <= 0) throw timeoutError();
+
+    const target = await resolveTarget(current, {
+      timeoutMs: Math.min(DEFAULT_DNS_TIMEOUT, Math.max(1, remaining())),
+    });
     const dispatcher = dispatcherFor(target);
+    const controller = new AbortController();
+    const abortTimer = setTimeout(() => {
+      controller.abort(timeoutError());
+    }, Math.max(1, remaining()));
+    abortTimer.unref?.();
+    const hopTimeout = Math.max(1, Math.min(timeoutMs, remaining()));
 
     try {
       const response = await request(target.url, {
         method: options.method ?? "GET",
         dispatcher,
-        headersTimeout: timeoutMs,
-        bodyTimeout: timeoutMs,
+        signal: controller.signal,
+        headersTimeout: hopTimeout,
+        bodyTimeout: hopTimeout,
         headers: {
           "user-agent": options.userAgent ?? "LinkScopeBot/1.0 (+https://linkscope.app/bot)",
           accept:
@@ -363,7 +476,14 @@ export async function safeFetch(
         contentType: headers["content-type"] ?? "",
         truncated,
       };
+    } catch (error) {
+      const reason = controller.signal.aborted ? controller.signal.reason : undefined;
+      if (reason instanceof UnsafeUrlError) throw reason;
+      if (error instanceof UnsafeUrlError) throw error;
+      if (isTimeoutLike(error)) throw timeoutError();
+      throw error;
     } finally {
+      clearTimeout(abortTimer);
       await dispatcher.close().catch(() => undefined);
     }
   }

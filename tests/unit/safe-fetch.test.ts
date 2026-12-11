@@ -1,11 +1,24 @@
+import { createServer, type Server } from "node:http";
+import type { AddressInfo } from "node:net";
+import { Agent, request as undiciRequest } from "undici";
 import { describe, expect, it } from "vitest";
 import {
   UnsafeUrlError,
+  createLookup,
   isPublicAddress,
   parseUserUrl,
   resolvePublicTarget,
   safeFetch,
+  type LookupAll,
 } from "@/lib/safe-fetch";
+
+async function listen(server: Server, port = 0): Promise<number> {
+  await new Promise<void>((resolve, reject) => {
+    server.once("error", reject);
+    server.listen(port, "127.0.0.1", resolve);
+  });
+  return (server.address() as AddressInfo).port;
+}
 
 describe("URL syntax policy", () => {
   it("accepts a normal https URL", () => {
@@ -93,5 +106,99 @@ describe("resolving user URLs", () => {
 
   it("safeFetch refuses a private hostname", async () => {
     await expect(safeFetch("http://10.0.0.5/")).rejects.toMatchObject({ reason: "private_address" });
+  });
+});
+
+describe("pinned-address lookup", () => {
+  type RawLookup = (host: string, options: unknown, cb: (...args: unknown[]) => void) => void;
+
+  function ask(options: unknown, address: string, family: 4 | 6): Promise<unknown[]> {
+    const lookup = createLookup({ address, family }) as unknown as RawLookup;
+    return new Promise((resolve, reject) => {
+      lookup("example.com", options, (error: unknown, ...rest: unknown[]) =>
+        error ? reject(error) : resolve(rest),
+      );
+    });
+  }
+
+  it("returns a single address when Node asks for one", async () => {
+    expect(await ask({ family: 0, hints: 0 }, "93.184.216.34", 4)).toEqual(["93.184.216.34", 4]);
+  });
+
+  it("returns an array when Node asks for every address", async () => {
+    expect(await ask({ all: true, verbatim: true }, "93.184.216.34", 4)).toEqual([
+      [{ address: "93.184.216.34", family: 4 }],
+    ]);
+  });
+
+  it("keeps the address family in the array form", async () => {
+    expect(await ask({ all: true }, "2606:4700:4700::1111", 6)).toEqual([
+      [{ address: "2606:4700:4700::1111", family: 6 }],
+    ]);
+  });
+
+  it("connects through the pinned address when autoSelectFamily asks for all", async () => {
+    // Regression: answering the array form with a bare string made every
+    // outbound request fail with ERR_INVALID_IP_ADDRESS before it was sent.
+    const server = createServer((_req, res) => {
+      res.writeHead(200, { "content-type": "text/plain" });
+      res.end("pinned");
+    });
+    const port = await listen(server);
+    const dispatcher = new Agent({
+      connect: { lookup: createLookup({ address: "127.0.0.1", family: 4 }) },
+    });
+
+    try {
+      const response = await undiciRequest(`http://linkscope.test:${port}/`, { dispatcher });
+      expect(response.statusCode).toBe(200);
+      expect(await response.body.text()).toBe("pinned");
+    } finally {
+      await dispatcher.close();
+      await new Promise<void>((resolve) => server.close(() => resolve()));
+    }
+  });
+});
+
+describe("timeouts", () => {
+  it("gives up when the resolver never answers", async () => {
+    const never: LookupAll = () => undefined;
+    await expect(
+      resolvePublicTarget(new URL("https://slow.example/"), { timeoutMs: 40, lookup: never }),
+    ).rejects.toMatchObject({ reason: "dns_failure" });
+  });
+
+  it("gives up on a request that never answers, within the whole-request budget", async () => {
+    const server = createServer(() => undefined);
+    // The URL policy only allows 80, 443, 8080 and 8443, so the hanging server
+    // has to live on one of them.
+    const port = await listen(server, 8080).catch(() => listen(server, 8443));
+    const started = Date.now();
+
+    try {
+      await expect(
+        safeFetch(
+          `http://slow.example:${port}/`,
+          { totalTimeoutMs: 400 },
+          {
+            resolve: async (url) => ({
+              url,
+              hostname: "slow.example",
+              address: "127.0.0.1",
+              family: 4,
+            }),
+          },
+        ),
+      ).rejects.toMatchObject({ reason: "timeout" });
+      expect(Date.now() - started).toBeLessThan(3000);
+    } finally {
+      await new Promise<void>((resolve) => server.close(() => resolve()));
+    }
+  });
+
+  it("refuses before connecting when the budget is already spent", async () => {
+    await expect(safeFetch("https://example.com/", { totalTimeoutMs: -1 })).rejects.toMatchObject({
+      reason: "timeout",
+    });
   });
 });
