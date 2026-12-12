@@ -233,7 +233,7 @@ export async function enrichLink(linkId: string) {
           responseTimeMs: probe.responseTimeMs,
           finalUrl: probe.finalUrl,
           redirectChain: probe.redirects,
-          error: probe.reason,
+          error: probe.detail ?? probe.reason,
         },
       },
     },

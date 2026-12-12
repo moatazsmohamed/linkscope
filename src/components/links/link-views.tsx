@@ -1,6 +1,8 @@
 "use client";
 
-import { formatNumber, formatRelative, healthStyle, hostOf } from "@/lib/format";
+import { useState } from "react";
+import { api } from "@/lib/api-client";
+import { formatNumber, formatRelative, healthNote, healthStyle, hostOf } from "@/lib/format";
 
 type Tag = { id: string; name: string; color: string };
 type Collection = { id: string; name: string; color: string };
@@ -15,6 +17,9 @@ export type LinkRow = {
   health: string;
   healthReason: string | null;
   metadataStatus: string;
+  lastStatusCode: number | null;
+  lastResponseTimeMs: number | null;
+  lastCheckedAt: string | null;
   isFavorite: boolean;
   clickCount: number;
   uniqueClickCount: number;
@@ -112,6 +117,79 @@ export function LinkFormCard(props: {
   );
 }
 
+type CheckRow = {
+  id: string;
+  checkedAt: string;
+  result: string;
+  statusCode: number | null;
+  responseTimeMs: number | null;
+  error: string | null;
+};
+
+/**
+ * The technical side of a link lives here and nowhere else: the row above stays
+ * in plain language, and the raw text from the last checks only appears once
+ * somebody opens this.
+ */
+function LinkDetails({ link }: { link: LinkRow }) {
+  const [checks, setChecks] = useState<CheckRow[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  async function load() {
+    if (checks || error) return;
+    try {
+      setChecks(await api<CheckRow[]>(`/api/v1/links/${link.id}/checks?take=5`));
+    } catch {
+      setError("Could not load the check history.");
+    }
+  }
+
+  return (
+    <details
+      className="mt-2 text-xs text-muted"
+      onToggle={(event) => {
+        if ((event.currentTarget as HTMLDetailsElement).open) void load();
+      }}
+    >
+      <summary className="cursor-pointer select-none">Details</summary>
+      <dl className="mt-2 grid grid-cols-2 gap-x-6 gap-y-1 sm:grid-cols-4">
+        <div>
+          <dt className="text-[11px] uppercase tracking-wide">Last status</dt>
+          <dd>{link.lastStatusCode ?? "no answer"}</dd>
+        </div>
+        <div>
+          <dt className="text-[11px] uppercase tracking-wide">Response</dt>
+          <dd>{link.lastResponseTimeMs != null ? `${link.lastResponseTimeMs} ms` : "unknown"}</dd>
+        </div>
+        <div>
+          <dt className="text-[11px] uppercase tracking-wide">Checked</dt>
+          <dd>{formatRelative(link.lastCheckedAt)}</dd>
+        </div>
+        <div>
+          <dt className="text-[11px] uppercase tracking-wide">Metadata</dt>
+          <dd>{link.metadataStatus.toLowerCase()}</dd>
+        </div>
+      </dl>
+      {error && <p className="mt-2">{error}</p>}
+      {checks && checks.length > 0 && (
+        <div className="mt-2">
+          <p className="font-medium">Recent checks</p>
+          <ul className="mt-1 space-y-0.5">
+            {checks.map((check) => (
+              <li key={check.id} className="break-words">
+                {formatRelative(check.checkedAt)} · {check.result.toLowerCase().replace("_", " ")} ·{" "}
+                {check.statusCode ?? "no answer"}
+                {check.responseTimeMs != null ? ` · ${check.responseTimeMs} ms` : ""}
+                {check.error ? ` · ${check.error}` : ""}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </details>
+  );
+}
+
 export function LinkFilters(props: {
   query: string;
   setQuery: (v: string) => void;
@@ -141,7 +219,8 @@ export function LinkFilters(props: {
         <option value="all">Any health</option>
         <option value="HEALTHY">Healthy</option>
         <option value="BROKEN">Broken</option>
-        <option value="BLOCKED">Blocked</option>
+        <option value="BLOCKED">Blocks bots</option>
+        <option value="RATE_LIMITED">Rate limited</option>
         <option value="UNREACHABLE">Unreachable</option>
       </select>
       <select
@@ -279,11 +358,12 @@ export function LinkList(props: {
                     </span>
                   ))}
                 </div>
-                {link.healthReason && (
+                {link.health !== "HEALTHY" && (
                   <p className="mt-1 text-xs" style={{ color: "var(--warning)" }}>
-                    {link.healthReason}
+                    {link.healthReason ?? healthNote[link.health] ?? ""}
                   </p>
                 )}
+                <LinkDetails link={link} />
               </div>
 
               <div className="flex shrink-0 flex-wrap gap-2">

@@ -14,18 +14,22 @@ end-to-end smoke script against `next start`. A red run blocks the deploy.
 
 ## What is covered
 
-### Unit tests (52 assertions)
+### Unit tests (79 assertions)
 
 `tests/unit/safe-fetch.test.ts` covers the security boundary:
 
 - accepts a normal https URL; rejects `ftp`, `file`, `javascript` schemes
 - rejects embedded credentials, disallowed ports, URLs longer than 2048 characters
 - rejects `metadata.google.internal` and `localhost`
-- blocks 19 non-public addresses: `0.0.0.0`, `10/8`, `100.64/10`, `127/8`,
+- blocks 39 non-public addresses: `0.0.0.0`, `10/8`, `100.64/10`, `127/8`,
   `169.254.169.254`, `172.16/12`, `192.168/16`, `198.18/15`, multicast, broadcast,
   `::1`, `::`, `fc00::/7`, `fe80::/10`, `ff02::/8`, `2001:db8::/32`,
-  `::ffff:169.254.169.254` (IPv4-mapped), `64:ff9b::a9fe:a9fe` (NAT64), `2002:7f00:1::` (6to4)
-- allows `8.8.8.8`, `1.1.1.1`, `93.184.216.34`, `2606:4700:4700::1111`
+  `::ffff:169.254.169.254` (IPv4-mapped), `64:ff9b::a9fe:a9fe` (NAT64), `2002:7f00:1::` (6to4),
+  `64:ff9b:1::/48` (local-use NAT64), `100::/64` (discard), `2001::/32` (Teredo), `2001:2::/48`
+  (benchmarking), `2001:10::/28` and `2001:20::/28` (ORCHID), `3fff::/20` (documentation),
+  `5f00::/16` (segment routing), `fec0::/10` (deprecated site-local)
+- allows `8.8.8.8`, `1.1.1.1`, `93.184.216.34`, `2606:4700:4700::1111`,
+  `2001:4860:4860::8888`, `2a00:1450:4001:81b::200e`, `64:ff9b::808:808`
 - refuses a literal private address before any network call, and refuses
   `http://10.0.0.5/` end to end with reason `private_address`
 - the pinned-address lookup answers both shapes Node can ask for: one address, and the
@@ -35,6 +39,11 @@ end-to-end smoke script against `next start`. A red run blocks the deploy.
 - timeouts: a resolver that never answers gives up as `dns_failure`, a server that never
   answers gives up as `timeout` inside the whole-request budget, and a spent budget is
   refused before connecting
+
+`tests/unit/health.test.ts` covers the wording the dashboard shows: a 403 is named as a site
+that blocks automated checks, a 429 as rate limiting, a 404 as a page that no longer exists,
+and a raw technical message (an `ERR_INVALID_IP_ADDRESS`-style string) is kept in the detail
+field while the row shows a plain sentence.
 
 `tests/unit/slugs.test.ts`: 7-character url-safe codes, 500 samples without a
 collision, custom-slug validation, reserved words, short-URL joining.

@@ -31,6 +31,19 @@ export function hostOf(url: string): string {
   }
 }
 
+/**
+ * One plain sentence per status, for the row. The technical text lives in the
+ * details view, never here.
+ */
+export const healthNote: Record<string, string> = {
+  HEALTHY: "",
+  BROKEN: "The page does not open any more.",
+  BLOCKED: "This site blocks automated checks. It may still work in a browser.",
+  RATE_LIMITED: "This site asked us to slow down. We will try again later.",
+  UNREACHABLE: "We could not reach this site.",
+  UNKNOWN: "Not checked yet.",
+};
+
 export const healthStyle: Record<string, { label: string; color: string; background: string }> = {
   HEALTHY: {
     label: "Healthy",
@@ -43,7 +56,7 @@ export const healthStyle: Record<string, { label: string; color: string; backgro
     background: "color-mix(in srgb, var(--danger) 14%, transparent)",
   },
   BLOCKED: {
-    label: "Blocked",
+    label: "Blocks bots",
     color: "var(--warning)",
     background: "color-mix(in srgb, var(--warning) 14%, transparent)",
   },

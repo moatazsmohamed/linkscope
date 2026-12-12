@@ -32,7 +32,7 @@ describe("URL syntax policy", () => {
   });
 
   it("rejects embedded credentials", () => {
-    expect(() => parseUserUrl("https://user:pass@example.com")).toThrow(/credentials|username/i);
+    expect(() => parseUserUrl("https://user:pass@example.com")).toThrow(/username and password/i);
   });
 
   it("rejects unusual ports", () => {
@@ -71,13 +71,38 @@ describe("address classification", () => {
     "::ffff:169.254.169.254",
     "64:ff9b::a9fe:a9fe",
     "2002:7f00:1::",
+    "64:ff9b:1::1",
+    "64:ff9b:1:ffff::1",
+    "100::1",
+    "100::ffff:ffff:ffff:ffff",
+    "2001::1",
+    "2001:0:ffff:ffff::1",
+    "2001:2::1",
+    "2001:2:0:ffff::1",
+    "2001:10::1",
+    "2001:1f::1",
+    "2001:20::1",
+    "2001:2f::1",
+    "3fff::1",
+    "3fff:fff::1",
+    "5f00::1",
+    "fec0::1",
+    "fec0:0:0:ffff::1",
   ];
 
   it.each(blocked)("blocks %s", (ip) => {
     expect(isPublicAddress(ip)).toBe(false);
   });
 
-  it.each(["8.8.8.8", "1.1.1.1", "93.184.216.34", "2606:4700:4700::1111"])(
+  it.each([
+    "8.8.8.8",
+    "1.1.1.1",
+    "93.184.216.34",
+    "2606:4700:4700::1111",
+    "2001:4860:4860::8888",
+    "2a00:1450:4001:81b::200e",
+    "64:ff9b::808:808",
+  ])(
     "allows public address %s",
     (ip) => {
       expect(isPublicAddress(ip)).toBe(true);
@@ -92,10 +117,10 @@ describe("address classification", () => {
 describe("resolving user URLs", () => {
   it("refuses a literal private IP without touching the network", async () => {
     await expect(resolvePublicTarget(new URL("http://169.254.169.254/latest/meta-data/"))).rejects.toThrow(
-      /not public/i,
+      /private network/i,
     );
-    await expect(resolvePublicTarget(new URL("http://127.0.0.1:8080/"))).rejects.toThrow(/not public/i);
-    await expect(resolvePublicTarget(new URL("http://[::1]/"))).rejects.toThrow(/not public/i);
+    await expect(resolvePublicTarget(new URL("http://127.0.0.1:8080/"))).rejects.toThrow(/private network/i);
+    await expect(resolvePublicTarget(new URL("http://[::1]/"))).rejects.toThrow(/private network/i);
   });
 
   it("safeFetch refuses the metadata endpoint end to end", async () => {

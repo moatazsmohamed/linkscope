@@ -159,13 +159,26 @@ function isPublicV6(groups: number[]): boolean {
   if (zeroPrefix && (groups[5] === 0xffff || groups[5] === 0)) {
     return isPublicIpv4(embeddedV4(groups[6]!, groups[7]!));
   }
+  // 64:ff9b::/96 is NAT64 for the public internet; the 64:ff9b:1::/48 half is local use only.
   if (g0 === 0x64 && g1 === 0xff9b && groups.slice(2, 6).every((g) => g === 0)) {
     return isPublicIpv4(embeddedV4(groups[6]!, groups[7]!));
   }
+  if (g0 === 0x64 && g1 === 0xff9b && groups[2] === 0x0001) return false;
+  // 100::/64 is the discard-only prefix.
+  if (g0 === 0x0100 && groups.slice(1, 4).every((g) => g === 0)) return false;
   if ((g0 & 0xfe00) === 0xfc00) return false;
   if ((g0 & 0xffc0) === 0xfe80) return false;
+  if ((g0 & 0xffc0) === 0xfec0) return false;
   if ((g0 & 0xff00) === 0xff00) return false;
-  if (g0 === 0x2001 && g1 === 0x0db8) return false;
+  if (g0 === 0x5f00) return false;
+  if ((g0 & 0xfff0) === 0x3ff0) return false;
+  if (g0 === 0x2001) {
+    if (g1 === 0x0db8) return false;
+    if (g1 === 0x0000) return false;
+    if (g1 === 0x0002 && groups[2] === 0) return false;
+    if ((g1 & 0xfff0) === 0x0010) return false;
+    if ((g1 & 0xfff0) === 0x0020) return false;
+  }
   if (g0 === 0x2002) {
     return isPublicIpv4(embeddedV4(g1, groups[2]!));
   }
@@ -194,30 +207,30 @@ export type ValidatedTarget = {
 export function parseUserUrl(raw: string): URL {
   const trimmed = raw.trim();
   if (trimmed.length > 2048) {
-    throw new UnsafeUrlError("too_long", "That URL is too long.");
+    throw new UnsafeUrlError("too_long", "That link is too long. Try a shorter address.");
   }
   let url: URL;
   try {
     url = new URL(trimmed);
   } catch {
-    throw new UnsafeUrlError("scheme", "That does not look like a URL.");
+    throw new UnsafeUrlError("scheme", "That does not look like a web address. It should start with http:// or https://.");
   }
   if (url.protocol !== "http:" && url.protocol !== "https:") {
-    throw new UnsafeUrlError("scheme", "Only http and https links are supported.");
+    throw new UnsafeUrlError("scheme", "Only normal web links (http or https) can be checked.");
   }
   if (url.username || url.password) {
-    throw new UnsafeUrlError("credentials", "Remove the username and password from the URL.");
+    throw new UnsafeUrlError("credentials", "Take the username and password out of the address, then try again.");
   }
   const port = url.port ? Number(url.port) : url.protocol === "https:" ? 443 : 80;
   if (!ALLOWED_PORTS.has(port)) {
-    throw new UnsafeUrlError("port", `Port ${port} is not allowed.`);
+    throw new UnsafeUrlError("port", `That address uses port ${port}, which we do not check. Use a normal web link.`);
   }
   const host = url.hostname.toLowerCase();
   if (!host || host === "." || host.endsWith(".")) {
-    throw new UnsafeUrlError("host", "That hostname is not valid.");
+    throw new UnsafeUrlError("host", "That website name is not valid. Check the spelling.");
   }
   if (BLOCKED_HOSTS.has(host) || extraBlockedHosts().includes(host)) {
-    throw new UnsafeUrlError("blocked_host", "That host is not allowed.");
+    throw new UnsafeUrlError("blocked_host", "That address points to an internal service, so we cannot open it.");
   }
   return url;
 }
@@ -243,7 +256,7 @@ export type ResolveOptions = {
 };
 
 function timeoutError(): UnsafeUrlError {
-  return new UnsafeUrlError("timeout", "The request took too long.");
+  return new UnsafeUrlError("timeout", "That website took too long to answer.");
 }
 
 function lookupAll(
@@ -256,7 +269,7 @@ function lookupAll(
     const timer = setTimeout(() => {
       if (settled) return;
       settled = true;
-      reject(new UnsafeUrlError("dns_failure", "That host took too long to resolve."));
+      reject(new UnsafeUrlError("dns_failure", "That website took too long to look up. Try again in a moment."));
     }, Math.max(1, timeoutMs));
     timer.unref?.();
 
@@ -278,7 +291,7 @@ export async function resolvePublicTarget(
 
   if (isIP(hostname)) {
     if (!isPublicAddress(hostname)) {
-      throw new UnsafeUrlError("private_address", "That address is not public.");
+      throw new UnsafeUrlError("private_address", "That address is inside a private network, so we cannot open it.");
     }
     return { url, hostname, address: hostname, family: isIP(hostname) === 6 ? 6 : 4 };
   }
@@ -292,16 +305,16 @@ export async function resolvePublicTarget(
     );
   } catch (error) {
     if (error instanceof UnsafeUrlError) throw error;
-    throw new UnsafeUrlError("dns_failure", "That host could not be resolved.");
+    throw new UnsafeUrlError("dns_failure", "We could not find that website. Check the spelling and try again.");
   }
 
   if (addresses.length === 0) {
-    throw new UnsafeUrlError("dns_failure", "That host has no addresses.");
+    throw new UnsafeUrlError("dns_failure", "That website name does not lead anywhere. Check the spelling.");
   }
 
   const blocked = addresses.filter((entry) => !isPublicAddress(entry.address));
   if (blocked.length > 0) {
-    throw new UnsafeUrlError("private_address", "That host resolves to a non-public address.");
+    throw new UnsafeUrlError("private_address", "That website points to a private network address, so we cannot open it.");
   }
 
   const chosen = addresses[0]!;
@@ -442,7 +455,7 @@ export async function safeFetch(
         const next = new URL(headers.location, target.url);
         await response.body.dump();
         if (hop === maxRedirects) {
-          throw new UnsafeUrlError("host", "Too many redirects.");
+          throw new UnsafeUrlError("host", "That link bounces around too many times to check it.");
         }
         parseUserUrl(next.toString());
         redirects.push(next.toString());
@@ -488,5 +501,5 @@ export async function safeFetch(
     }
   }
 
-  throw new UnsafeUrlError("host", "Too many redirects.");
+  throw new UnsafeUrlError("host", "That link bounces around too many times to check it.");
 }
