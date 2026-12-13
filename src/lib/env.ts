@@ -18,14 +18,38 @@ const schema = z.object({
   FETCH_BLOCKED_HOSTS: z.string().default(""),
 });
 
-const parsed = schema.safeParse(process.env);
+export type Env = z.infer<typeof schema>;
 
-if (!parsed.success) {
-  const missing = parsed.error.issues.map((i) => `${i.path.join(".")}: ${i.message}`).join(", ");
-  throw new Error(`Invalid environment: ${missing}`);
+/**
+ * The defaults above exist so a fresh clone runs without a `.env`. In production
+ * they would be a hole: `AUTH_SECRET` salts session tokens, the visitor hash and
+ * every reset token, and `CRON_SECRET` is the only thing standing in front of the
+ * health sweep. So a production start with either one missing refuses to boot
+ * instead of quietly using a value that is published in this repository.
+ */
+const REQUIRED_IN_PRODUCTION = ["AUTH_SECRET", "CRON_SECRET"] as const;
+
+export function validateEnv(source: NodeJS.ProcessEnv = process.env): Env {
+  const parsed = schema.safeParse(source);
+  if (!parsed.success) {
+    const missing = parsed.error.issues.map((i) => `${i.path.join(".")}: ${i.message}`).join(", ");
+    throw new Error(`Invalid environment: ${missing}`);
+  }
+
+  if (source.NODE_ENV === "production") {
+    const unset = REQUIRED_IN_PRODUCTION.filter((key) => !source[key]?.trim());
+    if (unset.length > 0) {
+      throw new Error(
+        `Refusing to start in production without ${unset.join(" and ")}. ` +
+          "The development defaults are public, so set a real value for each one.",
+      );
+    }
+  }
+
+  return parsed.data;
 }
 
-export const env = parsed.data;
+export const env = validateEnv();
 export const blockedHosts = env.FETCH_BLOCKED_HOSTS.split(",")
   .map((h) => h.trim().toLowerCase())
   .filter(Boolean);
