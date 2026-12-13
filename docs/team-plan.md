@@ -5,8 +5,10 @@ per day, one review gate per day.
 
 ## 1. How the work is split
 
-Five roles, each owning a slice of the codebase end to end. Roles are the unit of ownership;
-names go in the "assigned to" column when the lead confirms them.
+Five roles, each owning a slice of the codebase end to end. This is a **planning model, not a
+roster**: the roles are how the work was cut into owned areas, daily deliverables and review
+gates, and one person carried all five slices through the five days. The table below records
+who is accountable for each slice, not a list of teammates.
 
 | Role | Owns (code paths) | Delivers | Load |
 | --- | --- | --- | --- |
@@ -16,15 +18,20 @@ names go in the "assigned to" column when the lead confirms them.
 | **QA / Testing** | `tests/**`, `.github/workflows/ci.yml` | Unit and integration tests, bug reports, testing report, regression pass | 100% |
 | **Docs / Design** | `docs/**`, `README.md`, screenshots | Design tokens and screens, docs, API docs, screenshots, demo script | 80% |
 
-Assigned to (fill in before Day 2):
+Accountability:
 
-| Role | Name |
-| --- | --- |
-| Lead / Backend | Moataz (team lead) |
-| Frontend | |
-| Data / API | |
-| QA / Testing | |
-| Docs / Design | |
+| Role | Accountable | Status in this build |
+| --- | --- | --- |
+| Lead / Backend | Moataz Mohamed (project lead) | held by the lead: API contract, auth, security review, merge authority |
+| Frontend | Moataz Mohamed | planned slice, delivered by the lead |
+| Data / API | Moataz Mohamed | planned slice, delivered by the lead |
+| QA / Testing | Moataz Mohamed | planned slice, delivered by the lead |
+| Docs / Design | Moataz Mohamed | planned slice, delivered by the lead |
+
+If the plan is handed to a real team, the four non-lead rows are the slots to fill: each one
+is a directory boundary, a daily gate and a review responsibility, so a new owner can take a
+slice without touching anyone else's files. Nothing in the build depends on a name that is
+not written here.
 
 **Rules that keep five people out of each other's way**
 
@@ -42,7 +49,7 @@ Assigned to (fill in before Day 2):
 - Branches: feat/<area>-<short>, fix/<area>-<short>, docs/<topic>.
 - Commit style: conventional prefixes (feat, fix, docs, test, chore), a subject under 72
   characters, and a body that says why when the change is not obvious.
-- One logical change per commit. Reviewers read the diff of the commit, not the whole PR.
+- One logical change per commit. A review reads the diff of the commit, not the whole PR.
 - The PR template asks for what changed, how it was tested, screenshots for UI, and the
   issue it closes.
 
@@ -59,7 +66,8 @@ Assigned to (fill in before Day 2):
 | Lead | Repo, issues, CI skeleton | GitHub issues, workflow file |
 | All | Read the four docs before Day 2 starts | - |
 
-Gate: the four documents are merged and every member can explain the SSRF policy.
+Gate: the four documents are merged and whoever takes a slice can explain the SSRF policy
+before touching code.
 
 ### Day 2 — Foundation (13 Dec)
 
