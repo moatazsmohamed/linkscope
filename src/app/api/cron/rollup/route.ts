@@ -1,15 +1,10 @@
 import { db } from "@/lib/db";
-import { env } from "@/lib/env";
 import { pruneRateLimits } from "@/lib/rate-limit";
+import { cronUnauthorized, isAuthorizedCron } from "@/lib/cron";
 
 export const dynamic = "force-dynamic";
 
-export async function POST(request: Request) {
-  const secret = request.headers.get("authorization");
-  if (secret !== `Bearer ${env.CRON_SECRET}`) {
-    return Response.json({ error: "unauthorized" }, { status: 401 });
-  }
-
+async function rollup(): Promise<Response> {
   const now = new Date();
   const [sessions, tokens, limits, stats] = await Promise.all([
     db.session.deleteMany({ where: { expiresAt: { lt: now } } }),
@@ -25,3 +20,11 @@ export async function POST(request: Request) {
     statRows: stats,
   });
 }
+
+/** Vercel's cron scheduler calls this with GET (see src/lib/cron.ts). */
+export async function GET(request: Request): Promise<Response> {
+  if (!isAuthorizedCron(request)) return cronUnauthorized();
+  return rollup();
+}
+
+export const POST = GET;

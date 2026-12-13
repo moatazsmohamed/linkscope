@@ -1,7 +1,7 @@
 import { db } from "@/lib/db";
 import { enrichLink } from "@/lib/links";
 import { brokenLinkEmail, sendMail } from "@/lib/mail";
-import { env } from "@/lib/env";
+import { cronUnauthorized, isAuthorizedCron } from "@/lib/cron";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -9,12 +9,7 @@ export const maxDuration = 60;
 const BATCH = 20;
 const CONCURRENCY = 5;
 
-export async function POST(request: Request) {
-  const secret = request.headers.get("authorization");
-  if (secret !== `Bearer ${env.CRON_SECRET}`) {
-    return Response.json({ error: "unauthorized" }, { status: 401 });
-  }
-
+async function sweep(): Promise<Response> {
   const started = Date.now();
   const due = await db.link.findMany({
     where: {
@@ -74,3 +69,12 @@ export async function POST(request: Request) {
     results,
   });
 }
+
+/** Vercel's cron scheduler calls this with GET (see src/lib/cron.ts). */
+export async function GET(request: Request): Promise<Response> {
+  if (!isAuthorizedCron(request)) return cronUnauthorized();
+  return sweep();
+}
+
+/** Manual runs: `curl -X POST -H "Authorization: Bearer $CRON_SECRET" .../api/cron/health`. */
+export const POST = GET;
