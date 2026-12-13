@@ -43,6 +43,16 @@ const password = "SmokeTest1234!";
 
 const health = await call("/api/v1/health");
 check("health endpoint is up", health.status === 200, `status=${health.status}`);
+check("health reports the database", health.body?.db === "ok", `db=${health.body?.db}`);
+
+// Regression: Vercel's cron scheduler calls these with GET. A POST-only handler
+// answered 405 in production, so the sweep never ran.
+const cronUnauthorized = await call("/api/cron/health");
+check(
+  "cron endpoint answers GET (401 without the secret, not 405)",
+  cronUnauthorized.status === 401,
+  `status=${cronUnauthorized.status}`,
+);
 
 const registered = await call("/api/v1/auth/register", {
   method: "POST",
