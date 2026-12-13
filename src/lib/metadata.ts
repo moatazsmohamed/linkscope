@@ -1,5 +1,5 @@
 import * as cheerio from "cheerio";
-import { safeFetch } from "./safe-fetch";
+import { safeFetch, type SafeFetchDeps } from "./safe-fetch";
 
 export type ExtractedMetadata = {
   title: string | null;
@@ -13,11 +13,17 @@ export type ExtractedMetadata = {
   contentType: string;
 };
 
+/**
+ * Collapse whitespace and keep the value inside `max` characters. The ellipsis
+ * counts towards the limit: slicing to `max - 1` and then appending three dots
+ * produced 302 characters for a 300 character field.
+ */
 function clean(value: string | undefined | null, max: number): string | null {
   if (!value) return null;
   const text = value.replace(/\s+/g, " ").trim();
   if (!text) return null;
-  return text.length > max ? `${text.slice(0, max - 1)}...` : text;
+  if (text.length <= max) return text;
+  return `${text.slice(0, Math.max(0, max - 3)).trimEnd()}...`;
 }
 
 function absolute(value: string | undefined, base: string): string | null {
@@ -30,12 +36,23 @@ function absolute(value: string | undefined, base: string): string | null {
   }
 }
 
-/** Reads the Open Graph / Twitter / HTML metadata a page publishes (docs/research.md 3.2). */
-export async function extractMetadata(url: string): Promise<ExtractedMetadata> {
-  const response = await safeFetch(url, {
-    accept: "text/html,application/xhtml+xml",
-    maxBytes: 512 * 1024,
-  });
+/**
+ * Reads the Open Graph / Twitter / HTML metadata a page publishes
+ * (docs/research.md 3.2). `deps` is for tests, which point the fetcher at a
+ * local server instead of the internet.
+ */
+export async function extractMetadata(
+  url: string,
+  deps: SafeFetchDeps = {},
+): Promise<ExtractedMetadata> {
+  const response = await safeFetch(
+    url,
+    {
+      accept: "text/html,application/xhtml+xml",
+      maxBytes: 512 * 1024,
+    },
+    deps,
+  );
 
   const base = response.finalUrl;
   const contentType = response.contentType;
@@ -56,12 +73,12 @@ export async function extractMetadata(url: string): Promise<ExtractedMetadata> {
 
   const $ = cheerio.load(response.body.toString("utf8"));
   const meta = (selector: string) => $(selector).attr("content")?.trim() || undefined;
+  const text = (selector: string) => $(selector).first().text().trim() || undefined;
 
+  // Each rung of the chain is tried only when the one above it is empty, so a
+  // page with an empty <title> still gets the heading instead of nothing.
   result.title = clean(
-    meta('meta[property="og:title"]') ??
-      meta('meta[name="twitter:title"]') ??
-      $("title").first().text() ??
-      $("h1").first().text(),
+    meta('meta[property="og:title"]') ?? meta('meta[name="twitter:title"]') ?? text("title") ?? text("h1"),
     300,
   );
   result.description = clean(
@@ -81,9 +98,10 @@ export async function extractMetadata(url: string): Promise<ExtractedMetadata> {
     meta('meta[property="og:site_name"]') ?? new URL(base).hostname.replace(/^www\./, ""),
     120,
   );
+  // The documented chain is <link rel="icon"> variants, then /favicon.ico.
   result.faviconUrl = absolute(
-    $('link[rel="icon"]').last().attr("href") ??
-      $('link[rel="shortcut icon"]').attr("href") ??
+    $('link[rel="icon"]').first().attr("href") ??
+      $('link[rel="shortcut icon"]').first().attr("href") ??
       "/favicon.ico",
     base,
   );
