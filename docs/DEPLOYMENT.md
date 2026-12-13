@@ -46,6 +46,14 @@ fight over the migration advisory lock.
 Both require `Authorization: Bearer $CRON_SECRET`; Vercel sends it automatically for its
 own cron invocations when `CRON_SECRET` is set.
 
+Vercel invokes a cron job with **GET**, so both handlers export `GET` (and `POST` for manual
+runs). A `POST`-only handler answers `405` to the scheduler and the job silently never runs:
+
+```bash
+curl -s -o /dev/null -w '%{http_code}\n' https://<project>.vercel.app/api/cron/health   # expect 401
+curl -s -X POST -H "Authorization: Bearer $CRON_SECRET" https://<project>.vercel.app/api/cron/health | jq
+```
+
 ## 4. Seed the demo data (recommended before the demo)
 
 ```bash
@@ -63,7 +71,8 @@ node tests/e2e/smoke.mjs https://<project>.vercel.app
 ```
 
 The smoke script registers a throwaway account, creates a link, follows the redirect,
-checks that the click reached analytics, and refuses a metadata-address URL.
+checks that the click reached analytics, refuses a metadata-address URL, and asserts that the
+cron endpoint answers `GET` with `401` rather than `405`.
 
 ## 6. Email (optional)
 
