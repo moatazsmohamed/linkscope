@@ -101,6 +101,10 @@ Validation rules for a user-chosen `slug`: 3 to 32 characters, `[a-z0-9-_]`, not
 reserved list (`api`, `admin`, `login`, `dashboard`, `s`, `static`, ...), unique. Without
 one, a 7-character code is generated.
 
+`collectionId` on `POST /links` and `PATCH /links/:id` must be one of the caller's own live
+collections; anything else answers `404 NOT_FOUND` and the link is left untouched. `null`
+unfiles the link.
+
 ## 4. Collections and tags
 
 | Method | Path | Body | Result |
@@ -109,6 +113,11 @@ one, a 7-character code is generated.
 | POST | `/collections` | name, description?, color?, icon? | 201, 409 on duplicate name |
 | PATCH | `/collections/:id` | name?, description?, color?, icon? | 200 |
 | DELETE | `/collections/:id` | `?reassignTo=<collectionId>` | 204, links moved or unassigned, never deleted |
+
+`reassignTo` must be another of the caller's own live collections. An unknown or foreign id
+answers `404` and nothing is deleted; the collection being deleted answers `400`. Link counts
+on `GET /collections` are scoped to the caller, so a row that points at a collection from
+another account cannot inflate it.
 | GET | `/tags` | - | list with usage counts |
 | POST | `/tags` | name, color? | 201, 409 on duplicate |
 | PATCH | `/tags/:id` | name?, color? | 200 |

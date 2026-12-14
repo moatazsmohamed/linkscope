@@ -13,7 +13,7 @@ CI (`.github/workflows/ci.yml`) starts a Postgres 16 service container, runs
 integration), build, seed, and finally the end-to-end smoke script against `next start`. A
 red run blocks the deploy.
 
-Current totals: **148 unit tests in 11 files**, **16 integration tests in 3 files**,
+Current totals: **169 unit tests in 15 files**, **22 integration tests in 4 files**,
 **18 end-to-end checks**.
 
 ## What is covered
@@ -89,6 +89,26 @@ digest compared equal to an empty derivation), password policy messages.
 start without a real `AUTH_SECRET` or `CRON_SECRET` refuses to boot instead of using the
 values published in this repository.
 
+`tests/unit/format.test.ts` pins the numbers and dates the dashboard prints (thousands
+grouping, `17 Dec 2026`, `just now` / `5 min ago` / `3 h ago` / `5 d ago`, the absolute date
+once a month has passed, `www.` dropped from hosts) and holds the wording table together:
+every health status the row can render has a sentence, a healthy link gets none, and no note
+leaks a raw `ERR_` or `EAI_AGAIN` string at the user.
+
+`tests/unit/app-url.test.ts` fixes the order the base URL is resolved in, because short
+links and reset emails are built from it: the explicit public URL wins and its trailing
+slash is trimmed, then Vercel's production domain, then the preview deployment URL, then
+`localhost:3000` on a fresh clone.
+
+`tests/unit/mail.test.ts`: the reset email carries the link and the 30-minute deadline and
+says what to do if it was not you; the broken-link email names the link, the address and
+the status, and says `no response` when the site never answered; with no SMTP configured a
+send logs what it would have sent instead of throwing.
+
+`tests/unit/links-dto.test.ts`: the object a client receives keeps the short URL, the
+counts and the favourite flag, flattens join rows into plain tags, sends an empty tag list
+when there are none, and never carries the internal metadata error.
+
 ### Integration tests (real Postgres)
 
 `tests/integration/links.test.ts` creates its own user and removes it afterwards:
@@ -112,6 +132,15 @@ read.
 `tests/integration/rate-limit.test.ts` proves the limiter against Postgres: calls under the
 limit count down, the call over it is refused with a `retryAfter`, two keys keep separate
 windows, and pruning removes windows older than a day while leaving fresh ones alone.
+
+`tests/integration/collections.test.ts` is the cross-tenant suite. It creates two users and
+runs the real route handlers with the session swapped between them: a link cannot be filed
+into another user's collection (`404`, and the link stays where it was), a collection cannot
+be deleted with someone else's collection as its `reassignTo` (`404`, nothing moves and
+nothing is soft-deleted), a collection cannot be reassigned into itself (`400`), moving links
+to another of the user's own collections still works (`204`), and a collection's link count
+ignores a row that points at it from another user. Four of these six fail against the code
+before the fix, which is how the gap was found.
 
 ### End-to-end smoke (`tests/e2e/smoke.mjs`)
 
