@@ -8,7 +8,7 @@ export const GET = handler(async () => {
   const collections = await db.collection.findMany({
     where: { userId: user.id, deletedAt: null },
     orderBy: [{ isFavorite: "desc" }, { name: "asc" }],
-    include: { _count: { select: { links: { where: { deletedAt: null } } } } },
+    include: { _count: { select: { links: { where: { deletedAt: null, userId: user.id } } } } },
   });
   return ok(
     collections.map((collection) => ({

@@ -37,6 +37,19 @@ export const DELETE = handler(async (request: Request, context: Context) => {
   });
   if (!existing) throw ApiError.notFound("That collection does not exist.");
 
+  // The replacement has to be one of this user's own live collections, and it
+  // cannot be the one being deleted; otherwise the links would land in someone
+  // else's collection or in a collection that no longer exists.
+  if (reassignTo) {
+    if (reassignTo === id) {
+      throw ApiError.badRequest("Move the links to a different collection.");
+    }
+    const target = await db.collection.findFirst({
+      where: { id: reassignTo, userId: user.id, deletedAt: null },
+    });
+    if (!target) throw ApiError.notFound("That collection does not exist.");
+  }
+
   await db.$transaction([
     db.link.updateMany({
       where: { userId: user.id, collectionId: id },

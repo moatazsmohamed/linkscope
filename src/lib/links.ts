@@ -321,6 +321,16 @@ export async function updateLink(
   const existing = await db.link.findFirst({ where: { id, userId, deletedAt: null } });
   if (!existing) throw ApiError.notFound("That link does not exist.");
 
+  // A collection id from the request proves nothing on its own: without this
+  // check a link can be filed inside another user's collection, where it shows
+  // up in their list and their counts.
+  if (input.collectionId) {
+    const collection = await db.collection.findFirst({
+      where: { id: input.collectionId, userId, deletedAt: null },
+    });
+    if (!collection) throw ApiError.notFound("That collection does not exist.");
+  }
+
   const slug =
     input.slug && input.slug !== existing.slug ? await uniqueSlug(input.slug) : existing.slug;
 
