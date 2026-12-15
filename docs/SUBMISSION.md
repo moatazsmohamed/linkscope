@@ -1,12 +1,12 @@
 # Submission: LinkScope
 
-One page to hand to the evaluator: the ten deliverables the challenge asks for, where each one
-lives, and the evidence that it works.
+One page to hand to the evaluator: the deliverables, where each one lives, and the evidence
+that it works.
 
 Challenge: Software Team Challenge, Software Development Team.
 Build window: 12 to 17 December 2026. Live since 12 December 2026.
 
-## 1. The ten deliverables
+## 1. The deliverables
 
 | # | Deliverable | Where |
 | --- | --- | --- |
@@ -18,8 +18,10 @@ Build window: 12 to 17 December 2026. Live since 12 December 2026.
 | 6 | API documentation | [docs/api.md](api.md), the REST v1 contract: envelopes, error codes, every endpoint, and a table of what is not in this build |
 | 7 | UI/UX screenshots | [docs/screenshots/](screenshots/), eight screens captured from the live deployment at 1440x900, light and dark |
 | 8 | Testing report | [docs/testing.md](testing.md), what each suite covers, what is deliberately not covered, and how CI runs it |
-| 9 | Short demo video | An 86-second walkthrough recorded from the live deployment, delivered with this submission. The script and the order of screens are in [docs/demo.md](demo.md) |
-| 10 | Team contributions | [docs/team-plan.md](team-plan.md), the five roles, the code paths each one owns, and the daily gates |
+| 9 | Team contributions | [docs/team-plan.md](team-plan.md), the five roles, the code paths each one owns, and the daily gates |
+
+The challenge also asks for a short demo video. It is not part of this submission; the
+walkthrough script and the order of screens are in [docs/demo.md](demo.md).
 
 Supporting documents: [README](../README.md), [deployment guide](DEPLOYMENT.md),
 [contributing](../CONTRIBUTING.md).
@@ -29,13 +31,15 @@ Supporting documents: [README](../README.md), [deployment guide](DEPLOYMENT.md),
 | Role | Email | Password |
 | --- | --- | --- |
 | User | `demo@linkscope.dev` | `DemoUser123!` |
-| Admin | `admin@linkscope.dev` | supplied with the submission (the seeded password was rotated after it was shared in a chat) |
+| Admin | `admin@linkscope.dev` | `LinkScope-Admin-2026!` |
 
 The demo user owns seven links across three collections with roughly 90 days of click history,
 so every chart has real data behind it. The admin account is the only one with the `ADMIN`
 role; `/admin` answers `403` for every other account.
 
 These are throwaway accounts on seeded demo data. Do not reuse the passwords anywhere else.
+The admin account can see every account on the deployment, so the password above is a demo
+credential and nothing else: rotate it before the deployment is used for anything real.
 
 ## 3. Verification evidence
 
