@@ -29,7 +29,7 @@ click history.
 | --- | --- |
 | URL | https://linkscope-beryl.vercel.app |
 | Demo user | `demo@linkscope.dev` / `DemoUser123!` |
-| Admin user | `admin@linkscope.dev` / `AdminDemo123!` |
+| Admin user | `admin@linkscope.dev` / `LinkScope-Admin-2026!` |
 
 These are throwaway accounts for the challenge. Do not reuse the passwords anywhere else.
 
@@ -91,6 +91,7 @@ The reasoning behind each choice, including the alternatives that were rejected,
 
 | Document | What it covers |
 | --- | --- |
+| [docs/SUBMISSION.md](docs/SUBMISSION.md) | The challenge deliverables, where each one lives, and the verification evidence |
 | [docs/research.md](docs/research.md) | Competitors, metadata extraction, click measurement, broken-link detection, SSRF threat model, sources |
 | [docs/architecture.md](docs/architecture.md) | Stack decision, diagrams, request flows, auth design, security layers, deployment |
 | [docs/schema.md](docs/schema.md) | ERD, table-by-model, invariants, index rationale, migrations |
@@ -132,7 +133,7 @@ Demo accounts created by the seed:
 
 | Role | Email | Password |
 | --- | --- | --- |
-| Admin | admin@linkscope.dev | AdminDemo123! |
+| Admin | admin@linkscope.dev | LinkScope-Admin-2026! |
 | User | demo@linkscope.dev | DemoUser123! |
 
 These exist only in the seeded demo database; change or remove them before any real use.
