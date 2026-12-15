@@ -22,7 +22,7 @@ Built for the Software Team Challenge (12-17 December 2026).
 
 ## Live demo
 
-The app runs on Vercel with a Neon Postgres database, seeded with 5 links and 90 days of
+The app runs on Vercel with a Neon Postgres database, seeded with 6 links and 90 days of
 click history.
 
 | | |
@@ -151,6 +151,15 @@ These exist only in the seeded demo database; change or remove them before any r
 | npm run db:migrate | apply migrations |
 | npm run db:seed | seed demo data |
 
+## Tests and CI
+
+**169 unit tests in 15 files**, **22 integration tests in 4 files** against a real Postgres,
+and an 18-check end-to-end smoke script. GitHub Actions runs the whole thing on every push
+to `main` and every pull request: a Postgres 16 service container, `prisma migrate deploy`,
+typecheck, lint, the Vitest suite, a production build, the seed, then the smoke script
+against `next start`. What each suite covers, and what is deliberately not covered, is in
+[docs/testing.md](docs/testing.md).
+
 ## Security notes
 
 - Every outbound request to a user-supplied URL goes through `src/lib/safe-fetch.ts`: scheme
@@ -169,9 +178,9 @@ Private project. All rights reserved.
 
 ## Known limitations
 
-- The app has not been deployed yet: publishing waits for the team lead's go-ahead.
-  Screenshots and the demo video are captured after that first deploy, using the seed
-  accounts above.
+- The deployment is a single Vercel project promoted by hand, not a git-linked pipeline:
+  merging to `main` does not publish, a deploy is run on request. That is deliberate for the
+  challenge, and the first thing to change for real use.
 - The scheduled health sweep runs once a day because that is the Hobby plan's limit;
   the "Check" button on each link covers the rest.
 - Browser-level UI tests are not in the suite yet; the API is covered end to end.
