@@ -31,7 +31,7 @@ Supporting documents: [README](../README.md), [deployment guide](DEPLOYMENT.md),
 | Role | Email | Password |
 | --- | --- | --- |
 | User | `demo@linkscope.dev` | `DemoUser123!` |
-| Admin | `admin@linkscope.dev` | `LinkScope-Admin-2026!` |
+| Admin | `admin@linkscope.dev` |  |
 
 The demo user owns seven links across three collections with roughly 90 days of click history,
 so every chart has real data behind it. The admin account is the only one with the `ADMIN`
