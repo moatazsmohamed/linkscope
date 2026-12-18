@@ -28,18 +28,18 @@ Supporting documents: [README](../README.md), [deployment guide](DEPLOYMENT.md),
 
 ## 2. Demo accounts
 
-| Role | Email | Password |
-| --- | --- | --- |
-| User | `demo@linkscope.dev` | `DemoUser123!` |
-| Admin | `admin@linkscope.dev` |  |
-
+The seeded demo and admin accounts are created by `prisma/seed.ts`. Their
+emails and passwords are deliberately not published here: the seed reads
+`SEED_ADMIN_EMAIL` / `SEED_ADMIN_PASSWORD` and `SEED_DEMO_EMAIL` /
+`SEED_DEMO_PASSWORD` from the environment, and the credentials are shared
+privately with the judges.
 The demo user owns seven links across three collections with roughly 90 days of click history,
 so every chart has real data behind it. The admin account is the only one with the `ADMIN`
 role; `/admin` answers `403` for every other account.
 
 These are throwaway accounts on seeded demo data. Do not reuse the passwords anywhere else.
-The admin account can see every account on the deployment, so the password above is a demo
-credential and nothing else: rotate it before the deployment is used for anything real.
+The admin account can see every account on the deployment, so its password must be rotated
+before the deployment is used for anything real.
 
 ## 3. Verification evidence
 
