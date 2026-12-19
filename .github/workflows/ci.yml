@@ -28,6 +28,11 @@ jobs:
       AUTH_SECRET: ci-secret-not-used-in-production
       CRON_SECRET: ci-cron-secret
       NEXT_PUBLIC_APP_URL: http://localhost:3000
+      # حسابات الـ seed للاختبار بس — قاعدة بيانات CI مؤقتة.
+      SEED_ADMIN_EMAIL: admin@ci.local
+      SEED_ADMIN_PASSWORD: ci-admin-password
+      SEED_DEMO_EMAIL: demo@ci.local
+      SEED_DEMO_PASSWORD: ci-demo-password
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
