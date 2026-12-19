@@ -75,8 +75,11 @@ const LINKS = [
 ];
 
 async function main() {
-  const adminEmail = "admin@linkscope.dev";
-  const demoEmail = "demo@linkscope.dev";
+  const adminEmail = process.env.SEED_ADMIN_EMAIL;
+  const demoEmail = process.env.SEED_DEMO_EMAIL;
+  const adminPassword = process.env.SEED_ADMIN_PASSWORD;
+  const demoPassword = process.env.SEED_DEMO_PASSWORD;
+  if (!adminEmail || !demoEmail || !adminPassword || !demoPassword) throw new Error('SEED_ADMIN_EMAIL, SEED_ADMIN_PASSWORD, SEED_DEMO_EMAIL and SEED_DEMO_PASSWORD are required to seed');
 
   await db.user.upsert({
     where: { email: adminEmail },
@@ -85,7 +88,7 @@ async function main() {
       email: adminEmail,
       name: "Moataz (admin)",
       role: "ADMIN",
-      passwordHash: await hash("AdminDemo123!"),
+      passwordHash: await hash(adminPassword),
       emailVerifiedAt: new Date(),
     },
   });
@@ -96,7 +99,7 @@ async function main() {
     create: {
       email: demoEmail,
       name: "Demo user",
-      passwordHash: await hash("DemoUser123!"),
+      passwordHash: await hash(demoPassword),
       emailVerifiedAt: new Date(),
     },
   });
